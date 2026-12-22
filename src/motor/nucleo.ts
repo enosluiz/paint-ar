@@ -140,7 +140,7 @@ export class Nucleo {
         // Um quadro sim, um não: o marcador vale por mais de um segundo.
         marcador: lerMarcadores && this.quadro % 2 === 0 ? this.marcadorEm(bmp, centro, tam) : null,
       })
-      novas.push(caixaDosPontos(pontos, tam))
+      novas.push(caixaDosPontos(pontos, tam, W, H))
     }
     // Perdeu alguém: procura de novo já no próximo quadro.
     if (novas.length < this.caixas.length) this.desdeBusca = Math.max(this.desdeBusca, nivel.busca - 1)
@@ -175,9 +175,12 @@ export class Nucleo {
   }
 }
 
-function caixaDosPontos(p: PontoCorpo[], tam: number): Caixa {
+function caixaDosPontos(p: PontoCorpo[], tam: number, W: number, H: number): Caixa {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
   for (const q of p) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y) }
   // O ponto mais alto é o olho: soma o resto da cabeça.
-  return { x: x0 - tam * 0.1, y: y0 - tam * 0.3, w: x1 - x0 + tam * 0.2, h: y1 - y0 + tam * 0.35 }
+  // De perto, pernas caem fora da imagem: a caixa para na borda.
+  x0 = Math.max(0, x0 - tam * 0.1); y0 = Math.max(0, y0 - tam * 0.3)
+  x1 = Math.min(W, x1 + tam * 0.1); y1 = Math.min(H, y1 + tam * 0.05)
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) }
 }

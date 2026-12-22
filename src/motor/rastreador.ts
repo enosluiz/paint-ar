@@ -200,9 +200,13 @@ export class Rastreador {
   private garantirUnicos(t: number) {
     const vivas = this.pistas.filter(p => p.vistoEm === t && p.jogador !== null)
       .sort((a, b) => b.fontes.final - a.fontes.final)
-    const donos = new Set<number>()
+    const donos = new Map<number, Pista>()
     for (const p of vivas) {
-      if (donos.has(p.jogador!)) { p.fontes.final *= 0.4; p.segura = null } else donos.add(p.jogador!)
+      const dono = donos.get(p.jogador!)
+      if (!dono) { donos.set(p.jogador!, p); continue }
+      p.fontes.final *= 0.4; p.segura = null
+      // Dois corpos colados com a mesma roupa: não dá para saber qual é o certo, então nenhum vale.
+      if (p.cruzando && dono.cruzando && !dono.fontes.marcador) dono.fontes.final = Math.min(dono.fontes.final, 0.35)
     }
   }
 }

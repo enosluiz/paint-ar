@@ -1,5 +1,5 @@
 // Guarda o app no aparelho. Nenhuma imagem da câmera passa por aqui.
-const CACHE = 'paint-ar-v1'
+const CACHE = 'paint-ar-v2'
 const BASE = ['./', './manifest.webmanifest', './modelos/pose_landmarker_lite.task', './modelos/efficientdet_lite0.tflite',
   './mediapipe/vision_wasm_module_internal.js', './mediapipe/vision_wasm_module_internal.wasm']
 self.addEventListener('install', e => {

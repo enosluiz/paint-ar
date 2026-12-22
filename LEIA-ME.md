@@ -16,7 +16,7 @@ Em `.github/workflows/publicar.yml` está a publicação automática no GitHub P
 
 1. EfficientDet-Lite0 acha as pessoas de tempos em tempos.
 2. Pose Landmarker Lite roda no recorte de cada pessoa. Sozinho, ele perde a segunda pessoa quando as duas estão próximas.
-3. `assinatura.ts` descreve as cores de peito, cintura, coxas, canelas e calçado, descontando a luz.
+3. `assinatura.ts` descreve as cores do peito e da cintura, descontando a luz.
 4. `rastreador.ts` acompanha cada corpo e, a cada cruzamento, apaga a identidade e identifica de novo.
 5. Confiança final = 65% roupa + 35% rastreamento. O marcador ArUco se sobrepõe. A bússola só desempata.
 
