@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Bussola } from '../aparelho'
-import { Efeitos } from '../efeitos'
+import type { Som } from '../som'
+import { Efeitos, VOO } from '../efeitos'
 import { regiaoAtingida } from '../motor/geometria'
 import type { Motor } from '../motor/motor'
 import { disparar, IDADE_MAXIMA, Rastreador, type Disparo, type Pista } from '../motor/rastreador'
@@ -22,7 +23,7 @@ const ROTEIRO: Passo[] = [
 
 interface Painel { fps: number; det: number; lat: number; lado: number; brilho: number; pistas: Pista[]; cruz: number; aviso: string }
 
-export function Jogo({ motor, bussola, jogadores, aoVoltar }: { motor: Motor; bussola: Bussola; jogadores: Jogador[]; aoVoltar: () => void }) {
+export function Jogo({ motor, som, bussola, jogadores, aoVoltar }: { motor: Motor; som: Som; bussola: Bussola; jogadores: Jogador[]; aoVoltar: () => void }) {
   const tela = useRef<HTMLCanvasElement>(null)
   const [rast] = useState(() => new Rastreador(jogadores))
   const [efeitos] = useState(() => new Efeitos())
@@ -32,6 +33,7 @@ export function Jogo({ motor, bussola, jogadores, aoVoltar }: { motor: Motor; bu
   const [painel, setPainel] = useState<Painel | null>(null)
   const [msg, setMsg] = useState<{ t: string; s?: string; tipo: Disparo['tipo']; n: number } | null>(null)
   const [aceite, setAceite] = useState<{ passos: Marcado[]; cruz: { ok: number; troca: number } } | null>(null)
+  const [, redesenhar] = useState(0)
   const [copiado, setCopiado] = useState('')
   ref.current.diag = diag; ref.current.limite = limite
 
@@ -77,10 +79,13 @@ export function Jogo({ motor, bussola, jogadores, aoVoltar }: { motor: Motor; bu
     return () => { vivo = false; motor.aoDetectar = null }
   }, [motor, bussola, rast, efeitos, jogadores])
 
+  useEffect(() => { som.jogo(true); return () => som.jogo(false) }, [som])
+
   const atirar = () => {
     const agora = performance.now(), r = motor.ultimo
     if (!r || ref.current.pendente || agora - ref.current.ultimoTiro < INTERVALO) return
     ref.current.ultimoTiro = agora
+    som.tocar('tiro')
     // Imagem velha demais: espera o quadro que já está em análise, tirado perto do toque.
     if (agora - r.capturadoEm > IDADE_MAXIMA) ref.current.pendente = agora
     else resolver.current(agora)
@@ -93,6 +98,8 @@ export function Jogo({ motor, bussola, jogadores, aoVoltar }: { motor: Motor; bu
     const mira = { x: r.largura / 2, y: r.altura / 2 }
     const d = disparar(rast.pistas, r.capturadoEm, tiro, mira, ref.current.limite)
     efeitos.tiro(COR_TIRO, agora, d.tipo === 'acerto' ? d.pista : null, mira, r.altura * 0.12)
+    // Acompanha a chegada da bola de tinta.
+    som.tocar(d.tipo === 'acerto' ? d.regiao : d.tipo === 'erro' ? 'erro' : 'duvida', VOO / 1000)
     const texto = d.tipo === 'acerto' ? `${jogadores[d.jogador].nome}: ${NOME_REGIAO[d.regiao]}` : d.tipo === 'erro' ? 'Errou'
       : d.tipo === 'atrasado' ? 'Imagem atrasada, atire de novo' : 'Alvo não identificado'
     setMsg({ t: texto, s: d.tipo === 'acerto' ? `Confiança de ${pct(d.confianca)}` : undefined, tipo: d.tipo, n: agora })
@@ -163,8 +170,14 @@ export function Jogo({ motor, bussola, jogadores, aoVoltar }: { motor: Motor; bu
         <label className="limite">Limite para pontuar: <b>{pct(limite)}</b>
           <input type="range" min="0.4" max="0.95" step="0.05" value={limite} onChange={e => setLimite(+e.target.value)} /></label>
       </section>}
+      <div className="acoes">
+      <button className="redondo" aria-pressed={som.efeitosLigados} aria-label="Sons de tiro" onClick={() => { som.alternarEfeitos(); redesenhar(n => n + 1) }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor" />{som.efeitosLigados ? <path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /> : <path d="M16 9.500l5 5M21 9.500l-5 5" />}</svg></button>
       <button className="gatilho" aria-label="Atirar" onPointerDown={e => { e.preventDefault(); atirar() }}
         onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); atirar() } }}><i /></button>
+      <button className="redondo" aria-pressed={som.musicaLigada} aria-label="Música" onClick={() => { som.alternarMusica(); redesenhar(n => n + 1) }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V5.500l10-2v12" /><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor" /><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor" />{!som.musicaLigada && <path d="M3 3l18 18" />}</svg></button>
+      </div>
     </div>
   </main>
 }

@@ -1,7 +1,9 @@
 import type { Pista } from './motor/rastreador'
 import type { Ponto } from './motor/tipos'
 
-const VOO = 130, VIDA = 2600
+/** Tempo de voo da bola de tinta, em ms. */
+export const VOO = 130
+const VIDA = 2600
 
 interface Mancha {
   cor: string; nasceu: number

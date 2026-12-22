@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { abrirCamera, Bussola, manterTelaLigada } from './aparelho'
+import { Som } from './som'
 import { Motor } from './motor/motor'
 import type { Jogador } from './motor/tipos'
 import { Aviso } from './telas/Aviso'
@@ -12,6 +13,7 @@ const novos = (): Jogador[] => CORES.map((cor, i) => ({ nome: '', cor, frente: n
 export function App() {
   const video = useRef<HTMLVideoElement>(null)
   const [motor] = useState(() => new Motor())
+  const [som] = useState(() => new Som())
   const [bussola] = useState(() => new Bussola())
   const [tela, setTela] = useState<'aviso' | 'carregando' | 'cadastro' | 'jogo'>('aviso')
   const [erro, setErro] = useState('')
@@ -61,11 +63,11 @@ export function App() {
   return <>
     <video ref={video} className="camera" playsInline muted hidden={tela === 'aviso' || tela === 'carregando'} />
     {(tela === 'aviso' || tela === 'carregando') &&
-      <Aviso erro={erro} carregando={tela === 'carregando'} aoAceitar={() => { void bussola.pedir(); void abrir() }} />}
+      <Aviso erro={erro} carregando={tela === 'carregando'} aoAceitar={() => { som.liberar(); void bussola.pedir(); void abrir() }} />}
     {tela === 'cadastro' &&
       <Cadastro motor={motor} jogadores={jogadores} aoMudar={setJogadores} aoIniciar={() => setTela('jogo')} aoSair={sair} />}
     {tela === 'jogo' &&
-      <Jogo motor={motor} bussola={bussola} jogadores={jogadores} aoVoltar={() => setTela('cadastro')} />}
+      <Jogo motor={motor} som={som} bussola={bussola} jogadores={jogadores} aoVoltar={() => setTela('cadastro')} />}
     {erro && tela !== 'aviso' && <div className="faixa-erro" role="alert">{erro}</div>}
   </>
 }

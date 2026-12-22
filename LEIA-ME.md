@@ -34,3 +34,7 @@ Imagens e assinaturas ficam só na memória. O envio de estatísticas do MediaPi
 ## Licenças
 
 MediaPipe: Apache-2.0. js-aruco2: MIT, em `src/motor/aruco`.
+
+## Sons
+
+`src/som.ts` gera os efeitos e a trilha no próprio aparelho, sem arquivos de áudio. A trilha é original.
