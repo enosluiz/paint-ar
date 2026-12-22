@@ -205,6 +205,7 @@ export class Jogo {
     let m = this.texPalavras.get(t)
     if (!m) { m = new T.SpriteMaterial({ map: escrever(t), transparent: true, depthTest: false }); this.texPalavras.set(t, m) }
     const s = new T.Sprite(m); s.position.copy(z.alvos().cab).setY(CHAO + 2.1 * FICHA[z.tipo].alt)
+    if (this.modo === 'menu') s.position.set(0.42, CHAO + 0.62, -z.dist + 0.6) // longe do título
     s.renderOrder = 5; this.cena.add(s); this.palavras.push({ s, t: 0 })
   }
   private laco = () => {
