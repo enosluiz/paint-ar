@@ -28,17 +28,22 @@ const jogo = new Jogo($<HTMLCanvasElement>('mundo'), sens, som, {
     if (mudou('t', `${p.tiros}${rec}`)) { $('tiros').textContent = rec ? '…' : String(p.tiros); $('recarregar').classList.toggle('ativo', rec); $('mira').classList.toggle('recarregando', rec) }
     if (rec) $('mira').style.setProperty('--r', String(1 - p.recarga / 2.6))
     const f = Math.round(p.folego); if (mudou('f', f)) { $('fugir').style.setProperty('--f', String(f / 100)); $('fugir').classList.toggle('cansado', f < 12) }
-    if (mudou('a', p.agarrado)) corpo.classList.toggle('agarrado', p.agarrado)
+    if (mudou('a', p.agarrado)) { corpo.classList.toggle('agarrado', p.agarrado); if (p.agarrado) { $('dica').classList.remove('mostra'); $('texto').classList.remove('pula') } }
+    if (mudou('n', p.precisa)) { $('soltar').innerHTML = '<i></i>'.repeat(p.precisa); antes.s = -1 }
+    if (mudou('s', p.soltar)) [...$('soltar').children].forEach((e, i) => e.classList.toggle('feito', i < p.soltar))
+    if (mudou('b', p.podeAtirar)) $('ouAtire').textContent = p.podeAtirar ? 'Ou acerte um tiro nele.' : 'Sem munição: só fugindo!'
     const s = $('setas')
     while (s.children.length < p.setas.length) s.appendChild(document.createElement('i'))
     ;[...s.children].forEach((e, i) => {
       const a = p.setas[i], h = e as HTMLElement; h.hidden = !a; if (!a) return
       // Quem está atrás aparece mais embaixo na borda.
-      h.style.cssText = `${a.ang > 0 ? 'right' : 'left'}:10px;top:${32 + (Math.abs(a.ang) / Math.PI) * 34}%;--p:${a.perto.toFixed(2)};transform:scale(${(0.8 + a.perto * 0.6).toFixed(2)}) scaleX(${a.ang > 0 ? 1 : -1})`
+      const lado = Math.abs(a.ang) > 0.5
+      h.style.cssText = a.cima && !lado ? `left:calc(50% + ${Math.round(a.ang * 200)}px);top:17%;transform:translateX(-50%) rotate(-90deg)` : `${a.ang > 0 ? 'right' : 'left'}:10px;top:${32 + (Math.abs(a.ang) / Math.PI) * 34}%;--p:${a.perto.toFixed(2)};transform:scale(${(0.8 + a.perto * 0.6).toFixed(2)}) scaleX(${a.ang > 0 ? 1 : -1})`
       h.classList.toggle('perto', a.perto > 0.6)
     })
   },
   texto(t, tipo = 'bom') { const e = $('texto'); e.textContent = t; e.dataset.tipo = tipo; reanimar(e, 'pula') },
+  perigo() { $('dica').textContent = sens.temGiro ? 'Perigo! Marche no lugar para eles ficarem para trás.' : 'Perigo! Toque várias vezes em Fugir.'; reanimar($('dica'), 'mostra'); reanimar($('fugir'), 'chama') },
   mordida() { reanimar($('mordida'), 'morde'); navigator.vibrate?.([200, 60, 300]) },
   fim(p) {
     const r = recorde.ler(), novo = p.pontos > r
@@ -58,6 +63,7 @@ async function comecar() {
   if (!video.srcObject) corpo.classList.toggle('sem-camera', !(await abrirCamera(video)))
   try { trava = await navigator.wakeLock?.request('screen') } catch { /* opcional */ }
   b.disabled = false; b.textContent = 'Jogar'
+  $('comoFugir').textContent = sens.temGiro ? 'Marche no lugar ou toque em Fugir!' : 'Toque rápido em Fugir!'
   tela('jogo'); jogo.comecar()
   setTimeout(() => { $('dica').textContent = sens.temGiro ? 'Gire o corpo para procurar. Marche no lugar para fugir.' : 'Arraste o dedo para olhar em volta. Toque em Fugir para escapar.'; reanimar($('dica'), 'mostra') }, 700)
 }

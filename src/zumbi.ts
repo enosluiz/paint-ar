@@ -1,9 +1,10 @@
 import * as T from 'three'
 
-export type Tipo = 'comum' | 'corredor' | 'gordo'
+export type Tipo = 'comum' | 'corredor' | 'gordo' | 'voador'
 export const FICHA: Record<Tipo, { vida: number; veloc: number; alt: number; larg: number; pontos: number }> = {
   comum: { vida: 2, veloc: 0.72, alt: 1, larg: 1, pontos: 10 },
   corredor: { vida: 1, veloc: 1.15, alt: 0.86, larg: 0.78, pontos: 15 },
+  voador: { vida: 2, veloc: 0.8, alt: 0.82, larg: 0.95, pontos: 25 },
   gordo: { vida: 5, veloc: 0.46, alt: 1.08, larg: 1.5, pontos: 30 },
 }
 
@@ -61,6 +62,11 @@ export class Zumbi {
   bocaAberta = 0
   dor = 0
   voo = new T.Vector3()
+  /** Altura do voo acima do chão, e a preferida deste zumbi. */
+  altura = 0
+  teto = 0.55 + Math.random() * 0.75
+  private helice: T.Group | null = null
+  private sombra: T.Mesh
   private corpo: T.Group; private cabeca: T.Group; private maxilar: T.Group
   private pernas: T.Group[]; private bracos: T.Group[]; private olhos: T.Group[]
   private barriga: T.Mesh
@@ -68,7 +74,7 @@ export class Zumbi {
   constructor(public tipo: Tipo) {
     const f = FICHA[tipo], pele = sorteio(M.peles), camisa = sorteio(M.camisas), cueca = sorteio(M.cuecas), L = f.larg
     this.vida = f.vida
-    const s = peca(this.raiz, G.disco, M.sombra, [0, 0.01, 0], [0.42 * L, 0.34 * L, 1], [-Math.PI / 2, 0, 0]); s.renderOrder = -1
+    const s = peca(this.raiz, G.disco, M.sombra, [0, 0.01, 0], [0.42 * L, 0.34 * L, 1], [-Math.PI / 2, 0, 0]); s.renderOrder = -1; this.sombra = s
     const c = (this.corpo = no(this.raiz, 0, 0, 0)); c.scale.setScalar(f.alt)
     // Pernas finas, cueca e meias caídas
     this.pernas = [-1, 1].map(l => {
@@ -106,6 +112,14 @@ export class Zumbi {
     for (const x of [-0.08, 0.085]) peca(mx, G.caixa, M.dente, [x, 0.03, 0.175], [0.035, 0.05, 0.02])
     for (const x of [-0.035, 0.055]) peca(h, G.caixa, M.dente, [x, 0.04, 0.215], [0.042, 0.05, 0.018])
     if (tipo === 'gordo') this.barriga.scale.multiplyScalar(1.12)
+    if (tipo === 'voador') { // boné de hélice; o empuxo de verdade sai por baixo
+      this.altura = this.teto
+      peca(h, G.bola, M.camisas[0], [0, 0.4, 0], [0.2, 0.16, 0.19]); peca(h, G.bola, M.camisas[2], [0, 0.4, 0], [0.07, 0.165, 0.195])
+      peca(h, G.bola, M.camisas[1], [0, 0.35, 0.17], [0.13, 0.025, 0.11]); peca(h, G.cap, M.dente, [0, 0.59, 0], [0.012, 0.03, 0.012])
+      const he = (this.helice = no(h, 0, 0.64, 0))
+      peca(he, G.bola, M.camisas[0], [0, 0, 0], 0.03)
+      for (const l of [-1, 1]) peca(he, G.bola, M.camisas[l > 0 ? 1 : 2], [0.17 * l, 0, 0], [0.16, 0.012, 0.05], [0.35 * l, 0, 0])
+    }
   }
 
   mudar(e: Estado) { this.estado = e; this.tEstado = 0 }
@@ -117,12 +131,22 @@ export class Zumbi {
   traseiro(v: T.Vector3) { return this.corpo.localToWorld(v.set(0, 0.68, -0.25)) }
   boca(v: T.Vector3) { return this.cabeca.localToWorld(v.set(0, 0.05, 0.28)) }
 
+  /** Solta o corpo no ponto em que está, para o voo final girar em torno dele. */
+  desprender() { this.raiz.position.y += this.altura; this.altura = 0; this.corpo.position.y = 0; this.sombra.visible = false }
+
   animar(dt: number, ritmo: number) {
     this.t += dt * ritmo; this.tEstado += dt; this.dor = Math.max(0, this.dor - dt * 3)
     const t = this.t * 5.2, s = Math.sin(t), comendo = this.estado === 'comendo'
     this.pernas.forEach((p, i) => { p.rotation.x = (i ? -s : s) * 0.55 })
     this.corpo.position.y = Math.abs(Math.cos(t)) * 0.045
     this.corpo.rotation.set((comendo ? 0.28 : 0.08) - this.dor * 0.45, 0, s * 0.075)
+    if (this.helice) {
+      this.helice.rotation.y += dt * 26
+      this.corpo.position.y = this.altura + Math.sin(this.t * 3.1) * 0.06
+      this.corpo.rotation.x += comendo ? -0.12 : 0.42 // inclinado para a frente, pernas para trás
+      this.pernas.forEach((p, i) => { p.rotation.x = 0.55 + Math.sin(t * 1.6 + i * 3) * 0.3 })
+      this.sombra.scale.setScalar(Math.max(0.16, 0.36 - this.altura * 0.13))
+    }
     this.bracos.forEach((b, i) => b.rotation.set((comendo ? -0.35 : -0.05) + Math.sin(t * 0.9 + i * 2) * 0.16, (i ? -1 : 1) * 0.1, 0))
     this.cabeca.rotation.set(Math.sin(t * 0.5) * 0.08 - this.dor * 0.5, Math.sin(t * 0.31) * 0.14, Math.cos(t * 0.5) * 0.17)
     this.bocaAberta = Math.max(0, this.bocaAberta - dt)

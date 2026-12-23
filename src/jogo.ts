@@ -3,18 +3,21 @@ import { criarArma, FICHA, Zumbi, type Tipo } from './zumbi'
 import type { Sensores } from './sensores'
 import type { Som } from './som'
 
-const CHAO = -1.4, NASCE = 8, ALCANCE = 1.15, PENTE = 6, RECARGA = 2.6, INTERVALO = 0.28, MASTIGA = 1.4
+const CHAO = -1.4, NASCE = 8, ALCANCE = 1.15, PENTE = 6, RECARGA = 2.6, INTERVALO = 0.28, MASTIGA = 2.1
+/** Passos para se soltar de um zumbi que já agarrou: cada onda exige mais. */
+const passosParaSoltar = (onda: number) => Math.min(12, 4 + Math.floor(onda * 0.75))
 export const CEREBROS = 5
 const PASSO = 0.42, CUSTO_PASSO = 7, FOLEGO_SEG = 10
 
 export interface Placar {
   cerebros: number; pontos: number; onda: number; tiros: number; recarga: number; folego: number
-  abatidos: number; agarrado: boolean; setas: { ang: number; perto: number }[]
+  abatidos: number; agarrado: boolean; soltar: number; precisa: number; podeAtirar: boolean; setas: { ang: number; perto: number; cima: boolean }[]
 }
 export interface Avisos {
   painel(p: Placar): void
   texto(t: string, tipo?: 'bom' | 'ruim' | 'onda'): void
   mordida(): void
+  perigo(): void
   fim(p: Placar): void
 }
 
@@ -36,6 +39,8 @@ export class Jogo {
   private proximo = 0
   private descanso = 0
   private protegido = 0
+  private avisosPerigo = 0
+  private pausaPerigo = 0
   private nuvens: { s: T.Sprite; v: T.Vector3; t: number; dur: number; r: number; queda: number }[] = []
   private balas: { m: T.Mesh; de: T.Vector3; para: T.Vector3; t: number; fim: () => void }[] = []
   private palavras: { s: T.Sprite; t: number }[] = []
@@ -54,7 +59,7 @@ export class Jogo {
     this.menu()
     requestAnimationFrame(this.laco)
   }
-  private novo(): Placar { return { cerebros: CEREBROS, pontos: 0, onda: 0, tiros: PENTE, recarga: 0, folego: 100, abatidos: 0, agarrado: false, setas: [] } }
+  private novo(): Placar { return { cerebros: CEREBROS, pontos: 0, onda: 0, tiros: PENTE, recarga: 0, folego: 100, abatidos: 0, agarrado: false, soltar: 0, precisa: 4, podeAtirar: true, setas: [] } }
   private limpar() { for (const z of this.zumbis) this.cena.remove(z.raiz); this.zumbis = []; for (const b of this.balas) this.cena.remove(b.m); this.balas = [] }
 
   menu() {
@@ -63,7 +68,7 @@ export class Jogo {
   }
   comecar() {
     this.limpar(); this.p = this.novo(); this.modo = 'jogando'; this.arma.visible = true
-    this.faltam = 0; this.descanso = 0.6; this.protegido = 0; this.sens.recentrar(); this.som.jogo(true)
+    this.faltam = 0; this.descanso = 0.6; this.protegido = 0; this.avisosPerigo = 0; this.pausaPerigo = 0; this.sens.recentrar(); this.som.jogo(true)
   }
   pausar(sim: boolean) { if (sim ? this.modo !== 'jogando' : this.modo !== 'pausado') return; this.modo = sim ? 'pausado' : 'jogando'; this.som.pausar(sim) }
 
@@ -99,9 +104,21 @@ export class Jogo {
   }
   /** Marchar no lugar (ou tocar em Fugir) deixa os zumbis para trás. */
   passo() {
-    if (this.modo !== 'jogando' || this.p.agarrado || this.p.folego < CUSTO_PASSO) return
+    if (this.modo !== 'jogando') return
+    if (this.p.agarrado) { // debater-se não gasta fôlego: sempre existe uma saída
+      this.som.tocar('passo'); navigator.vibrate?.(25)
+      if (++this.p.soltar >= this.p.precisa) { const z = this.zumbis.find(z => z.estado === 'comendo'); if (z) this.soltar(z, 2.4) }
+      return
+    }
+    if (this.p.folego < CUSTO_PASSO) return
     this.p.folego -= CUSTO_PASSO; this.som.tocar('passo')
     for (const z of this.zumbis) if (z.estado === 'andando') z.empurrao += PASSO
+  }
+
+  private soltar(z: Zumbi, longe: number) {
+    z.mudar('andando'); z.empurrao += longe; z.dor = 0.6
+    this.p.agarrado = false; this.p.soltar = 0; this.protegido = Math.max(this.protegido, 0.5)
+    this.av.texto('Escapou!', 'bom')
   }
 
   // ---------- Regras ----------
@@ -112,7 +129,7 @@ export class Jogo {
     if (z.estado !== 'andando' && z.estado !== 'comendo') return
     z.dor = 1; z.empurrao += 0.35
     z.vida -= cabeca ? 3 : 1
-    if (z.estado === 'comendo') { z.mudar('andando'); z.empurrao += 1.6; this.p.agarrado = false; this.av.texto('Escapou!', 'bom') }
+    if (z.estado === 'comendo') this.soltar(z, 1.6)
     if (z.vida <= 0) this.derrubar(z, cabeca)
   }
   private derrubar(z: Zumbi, cabeca: boolean) {
@@ -120,11 +137,11 @@ export class Jogo {
     this.p.pontos += g; this.p.abatidos++
     this.av.texto(cabeca ? `Na cabeça! +${g}` : `+${g}`, 'bom')
     // Esvazia como balão ou despenca de costas. Sempre com gases.
-    if (cabeca || Math.random() < 0.4) this.esvaziar(z)
+    if (cabeca || z.tipo === 'voador' || Math.random() < 0.4) this.esvaziar(z)
     else { z.mudar('caindo'); this.som.tocar('peido', { ...this.onde(z), qual: 1, atraso: 0.25 }) }
   }
   private esvaziar(z: Zumbi) {
-    z.mudar('balao'); z.bocaAberta = 2; z.voo.set((Math.random() - 0.5) * 3, 2.4, (Math.random() - 0.5) * 3)
+    z.desprender(); z.mudar('balao'); z.bocaAberta = 2; z.voo.set((Math.random() - 0.5) * 3, 2.4, (Math.random() - 0.5) * 3)
     this.som.tocar('balao', this.onde(z)); this.palavra(z, 'FIUUUUU!')
   }
   private onde(z: Zumbi) {
@@ -133,7 +150,7 @@ export class Jogo {
   }
   private nascer() {
     const n = this.p.onda, r = Math.random()
-    const tipo: Tipo = n >= 3 && r < 0.18 ? 'gordo' : n >= 2 && r < 0.45 ? 'corredor' : 'comum'
+    const tipo: Tipo = n >= 3 && r < 0.16 ? 'gordo' : n >= 2 && r < 0.42 ? 'voador' : n >= 2 && r < 0.62 ? 'corredor' : 'comum'
     const z = new Zumbi(tipo), f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion)
     // Começa à frente; das ondas 3 em diante, vem de qualquer lado.
     const abre = n === 1 ? 0.55 : n === 2 ? 1.4 : Math.PI
@@ -148,7 +165,7 @@ export class Jogo {
       this.palavra(z, escolher(ARROTOS))
       z.boca(v); for (let i = 0; i < 4; i++) this.nuvem(v, new T.Vector3(-Math.sin(z.ang) * 0.6, 0.2, Math.cos(z.ang) * 0.6), 1.1, 0.16, GAS, -0.2)
     } else if (Math.random() < 0.72) {
-      this.som.tocar('peido', { ...this.onde(z), qual: z.tipo === 'corredor' ? 2 : -1 })
+      this.som.tocar('peido', { ...this.onde(z), qual: z.tipo === 'corredor' ? 2 : z.tipo === 'voador' ? 3 : -1 })
       this.palavra(z, escolher(PUNS)); z.impulso = z.tipo === 'corredor' ? 0.9 : 0.4 // propulsão a gás
       z.traseiro(v); for (let i = 0; i < 6; i++) this.nuvem(v, new T.Vector3(Math.sin(z.ang) * 0.7 + (Math.random() - 0.5) * 0.5, 0.15 + Math.random() * 0.3, -Math.cos(z.ang) * 0.7), 1.3, 0.2, GAS, -0.15)
     } else { this.som.tocar('gemido', this.onde(z)); z.bocaAberta = 0.8 }
@@ -162,36 +179,47 @@ export class Jogo {
     const vivos = this.zumbis.filter(z => z.estado === 'andando' || z.estado === 'comendo').length
     if (this.faltam === 0 && vivos === 0) {
       if ((this.descanso -= dt) <= 0) {
-        p.onda++; this.faltam = 2 + p.onda * 2; this.proximo = 0.8; this.descanso = 2.6
+        p.onda++; this.faltam = 3 + p.onda * 2; this.proximo = 0.8; this.descanso = 2.6
         this.av.texto(`Onda ${p.onda}`, 'onda'); this.som.tocar('onda', { tom: 1 })
-        if (p.onda > 1 && p.cerebros < CEREBROS) p.cerebros++ // prêmio por sobreviver
+        if (p.onda > 1 && p.onda % 2 === 1 && p.cerebros < CEREBROS) p.cerebros++ // prêmio por sobreviver
       }
     } else if (this.faltam > 0 && vivos < Math.min(2 + p.onda, 7) && (this.proximo -= dt) <= 0) {
-      this.faltam--; this.proximo = Math.max(0.9, 2.7 - p.onda * 0.2); this.nascer()
+      this.faltam--; this.proximo = Math.max(0.6, 2.6 - p.onda * 0.25); this.nascer()
     }
 
     for (const z of this.zumbis) {
       if (z.estado === 'andando') {
-        const v = FICHA[z.tipo].veloc * (1 + (p.onda - 1) * 0.06) * (z.impulso > 0 ? 2 : 1)
+        const v = FICHA[z.tipo].veloc * (1 + (p.onda - 1) * 0.12) * (z.impulso > 0 ? 2 : 1)
         z.impulso = Math.max(0, z.impulso - dt)
         const e = Math.min(z.empurrao, dt * 3.2); z.empurrao -= e
         z.dist = Math.min(NASCE + 2, z.dist - (z.dor > 0.3 ? 0 : v * dt) + e)
+        if (z.tipo === 'voador') { // ziguezagueia no alto e mergulha quando chega perto
+          z.ang += Math.sin(z.t * 1.7) * 0.22 * dt
+          const quer = z.dist < 2.4 ? 0.12 : z.teto + Math.sin(z.t * 1.1) * 0.25
+          z.altura += (quer - z.altura) * Math.min(1, dt * 1.8)
+        }
         const espera = (p.agarrado || this.protegido > 0) ? ALCANCE + 0.7 : ALCANCE
         if (z.dist < espera) z.dist = Math.min(espera, z.dist + dt * 2)
         if (z.dist <= ALCANCE + 0.01 && !p.agarrado && this.protegido <= 0) {
-          z.mudar('comendo'); z.empurrao = 0; p.agarrado = true
-          this.som.tocar('mastiga', { ...this.onde(z), perto: 1, tom: 1 }); this.av.texto('Atire nele!', 'ruim'); navigator.vibrate?.([80, 60, 80, 60, 80])
+          z.mudar('comendo'); z.empurrao = 0; p.agarrado = true; p.soltar = 0; p.precisa = passosParaSoltar(p.onda)
+          this.som.tocar('mastiga', { ...this.onde(z), perto: 1, tom: 1 }); navigator.vibrate?.([80, 60, 80, 60, 80])
         }
         if ((z.proxSom -= dt) <= 0) { z.proxSom = 2.6 + Math.random() * 4.5; this.grosseria(z) }
       } else if (z.estado === 'comendo') {
-        z.dist = Math.max(0.8, z.dist - dt)
+        z.dist = Math.max(z.tipo === 'voador' ? 1.1 : 0.92, z.dist - dt)
         if (z.tEstado > MASTIGA) {
-          p.agarrado = false; p.cerebros--; this.protegido = 2.2
+          p.agarrado = false; p.soltar = 0; p.cerebros--; this.protegido = 2.2
           z.mudar('satisfeito'); z.bocaAberta = 1.6
           this.som.tocar('arroto', { ...this.onde(z), perto: 1, qual: 1 }); this.palavra(z, 'BUUURP!'); this.av.mordida()
           if (p.cerebros <= 0) { this.modo = 'fim'; this.som.tocar('fim', { atraso: 1.3, tom: 1 }); setTimeout(() => { this.som.jogo(false); this.av.fim({ ...p }) }, 1900) }
         }
       }
+    }
+    // Antes do bote: lembra que dá para fugir, poucas vezes por partida.
+    this.pausaPerigo -= dt
+    p.podeAtirar = p.recarga <= 0 && p.tiros > 0
+    if (!p.agarrado && !p.podeAtirar && this.avisosPerigo < 4 && this.pausaPerigo <= 0 && p.folego > 30 && this.zumbis.some(z => z.estado === 'andando' && z.dist < 2.6)) {
+      this.avisosPerigo++; this.pausaPerigo = 9; this.av.perigo()
     }
   }
 
@@ -204,7 +232,7 @@ export class Jogo {
   private palavra(z: Zumbi, t: string) {
     let m = this.texPalavras.get(t)
     if (!m) { m = new T.SpriteMaterial({ map: escrever(t), transparent: true, depthTest: false }); this.texPalavras.set(t, m) }
-    const s = new T.Sprite(m); s.position.copy(z.alvos().cab).setY(CHAO + 2.1 * FICHA[z.tipo].alt)
+    const s = new T.Sprite(m); s.position.copy(z.alvos().cab).setY(CHAO + z.altura + 2.1 * FICHA[z.tipo].alt)
     if (this.modo === 'menu') s.position.set(0.42, CHAO + 0.62, -z.dist + 0.6) // longe do título
     s.renderOrder = 5; this.cena.add(s); this.palavras.push({ s, t: 0 })
   }
@@ -246,6 +274,7 @@ export class Jogo {
         continue
       }
       if (z.estado === 'satisfeito' && z.tEstado > 1.7 && this.modo === 'jogando') { this.esvaziar(z); continue }
+      if (z.tipo === 'voador' && Math.random() < dt * 7) this.nuvem(z.traseiro(new T.Vector3()), new T.Vector3((Math.random() - 0.5) * 0.3, -1, (Math.random() - 0.5) * 0.3), 0.6, 0.12, GAS, 0) // jato
       z.animar(dt, z.estado === 'andando' ? FICHA[z.tipo].veloc * (z.impulso > 0 ? 2.6 : 1.3) : 0.6)
       r.position.set(Math.sin(z.ang) * z.dist, CHAO, -Math.cos(z.ang) * z.dist)
       r.rotation.y = Math.atan2(-r.position.x, -r.position.z)
@@ -280,9 +309,9 @@ export class Jogo {
     tq.scale.y = 0.012 + 0.03 * cheio
 
     if (this.modo === 'jogando' || this.modo === 'fim') {
-      const f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), rumo = Math.atan2(f.x, -f.z)
-      this.p.setas = this.zumbis.filter(z => z.estado === 'andando' || z.estado === 'comendo').map(z => ({ ang: angulo(z.ang - rumo), perto: T.MathUtils.clamp(1 - (z.dist - 1) / 6, 0, 1) }))
-        .filter(s => Math.abs(s.ang) > this.meiaVisao() + 0.1)
+      const f = new T.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), rumo = Math.atan2(f.x, -f.z), olho = Math.asin(T.MathUtils.clamp(f.y, -1, 1)), meiaV = T.MathUtils.degToRad(this.cam.fov / 2)
+      this.p.setas = this.zumbis.filter(z => z.estado === 'andando' || z.estado === 'comendo').map(z => ({ ang: angulo(z.ang - rumo), perto: T.MathUtils.clamp(1 - (z.dist - 1) / 6, 0, 1), cima: Math.atan2(CHAO + z.altura + 0.8, z.dist) - olho > meiaV }))
+        .filter(s => Math.abs(s.ang) > this.meiaVisao() + 0.1 || s.cima)
       this.av.painel(this.p)
     }
   }
