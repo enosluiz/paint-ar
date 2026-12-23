@@ -9,6 +9,7 @@ Jogo de realidade aumentada no navegador: zumbis mal-educados aparecem no ambien
 Câmera e sensores só funcionam em HTTPS ou em localhost. Cada envio ao ramo `main` publica no GitHub Pages.
 
 - `src/jogo.ts`: regras e números de dificuldade, no topo do arquivo
+- `src/fases.ts`: fases, chefões, latas de bônus e melhorias
 - `src/zumbi.ts`: personagens e arma, montados em código com three.js
 - `src/som.ts`: puns, arrotos, tiros e trilha, todos gerados no aparelho
 - `src/sensores.ts`: câmera, giroscópio e passos

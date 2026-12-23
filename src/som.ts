@@ -111,8 +111,8 @@ const GEMIDOS: Voz[] = [
   { dur: 1.1, tom: [[0, 150], [0.5, 118], [1, 135]], f1: [[0, 400], [0.5, 700], [1, 520]], f2: [[0, 1100], [0.5, 1000], [1, 1500]], rouco: 0.45, volume: [[0, 0], [0.2, 1], [0.8, 0.7], [1, 0]] },
 ]
 
-type Nome = 'peido' | 'balao' | 'arroto' | 'gemido' | 'mastiga' | 'tiro' | 'gosma' | 'cabeca' | 'vazia' | 'solta' | 'encaixa' | 'onda' | 'fim' | 'passo'
-const VOLUME: Record<Nome, number> = { peido: 0.75, balao: 0.6, arroto: 1, gemido: 0.4, mastiga: 0.85, tiro: 0.5, gosma: 0.55, cabeca: 0.6, vazia: 0.5, solta: 0.5, encaixa: 0.65, onda: 0.5, fim: 0.6, passo: 0.3 }
+type Nome = 'peido' | 'balao' | 'arroto' | 'gemido' | 'mastiga' | 'tiro' | 'gosma' | 'cabeca' | 'vazia' | 'solta' | 'encaixa' | 'onda' | 'fim' | 'passo' | 'bonus' | 'explode' | 'vitoria'
+const VOLUME: Record<Nome, number> = { peido: 0.75, balao: 0.6, arroto: 1, gemido: 0.4, mastiga: 0.85, tiro: 0.5, gosma: 0.55, cabeca: 0.6, vazia: 0.5, solta: 0.5, encaixa: 0.65, onda: 0.5, fim: 0.6, passo: 0.3, bonus: 0.6, explode: 0.75, vitoria: 0.65 }
 
 function gerarSons(): Record<Nome, AudioBuffer[]> {
   return {
@@ -125,6 +125,9 @@ function gerarSons(): Record<Nome, AudioBuffer[]> {
     encaixa: [batida(0.35, [{ ruido: 1, corte: 0.35, queda: 0.05, v: 1 }, { f0: 300, f1: 180, queda: 0.06, v: 0.8 }, { t: 0.13, f0: 900, f1: 1300, queda: 0.12, v: 0.6 }])],
     onda: [batida(1, [{ f0: 165, queda: 0.35, v: 0.7 }, { t: 0.2, f0: 156, queda: 0.35, v: 0.7 }, { t: 0.4, f0: 247, queda: 0.7, v: 0.9 }])],
     fim: [batida(1.7, [{ f0: 330, queda: 0.4, v: 0.7 }, { t: 0.3, f0: 311, queda: 0.4, v: 0.7 }, { t: 0.6, f0: 294, queda: 0.4, v: 0.7 }, { t: 0.9, f0: 277, f1: 130, queda: 1.2, v: 1 }])],
+    bonus: [batida(0.7, [523, 659, 784, 1047].map((f, i) => ({ t: i * 0.07, f0: f, queda: 0.3, v: 0.6 })))],
+    explode: [batida(0.7, [{ f0: 130, f1: 34, queda: 0.5, v: 1.2 }, { ruido: 1, corte: 0.12, queda: 0.5, v: 3 }, { ruido: 1, corte: 0.6, queda: 0.12, v: 0.7 }])],
+    vitoria: [batida(1.9, [[0, 392], [0.15, 392], [0.3, 392], [0.45, 523], [0.8, 466], [1.0, 523], [1.0, 659], [1.0, 784]].map(([t, f]) => ({ t, f0: f, queda: t < 1 ? 0.32 : 0.9, v: 0.5 })))],
     passo: [batida(0.14, [{ f0: 120, f1: 55, queda: 0.08, v: 1 }, { ruido: 1, corte: 0.15, queda: 0.06, v: 0.8 }])],
   }
 }

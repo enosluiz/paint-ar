@@ -1,10 +1,11 @@
 import * as T from 'three'
 
-export type Tipo = 'comum' | 'corredor' | 'gordo' | 'voador'
+export type Tipo = 'comum' | 'corredor' | 'gordo' | 'voador' | 'chefe'
 export const FICHA: Record<Tipo, { vida: number; veloc: number; alt: number; larg: number; pontos: number }> = {
   comum: { vida: 2, veloc: 0.72, alt: 1, larg: 1, pontos: 10 },
   corredor: { vida: 1, veloc: 1.15, alt: 0.86, larg: 0.78, pontos: 15 },
   voador: { vida: 2, veloc: 0.8, alt: 0.82, larg: 0.95, pontos: 25 },
+  chefe: { vida: 20, veloc: 0.5, alt: 1.4, larg: 1.45, pontos: 200 },
   gordo: { vida: 5, veloc: 0.46, alt: 1.08, larg: 1.5, pontos: 30 },
 }
 
@@ -33,11 +34,13 @@ const M = {
   ],
   cerebro: cor('#ff86b2'), sulco: cor('#d9558a'), olho: cor('#fffdf2'), pupila: new T.MeshBasicMaterial({ color: '#1c0a26' }),
   boca: new T.MeshBasicMaterial({ color: '#3a0d2c' }), dente: cor('#fff3c4'), lingua: cor('#f0567f'), meia: cor('#f6f1e6'),
+  ouro: (() => { const m = cor('#ffc928'); m.side = T.DoubleSide; return m })(),
   sombra: new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false }),
 }
 const G = {
   bola: new T.SphereGeometry(1, 20, 16), cap: new T.CapsuleGeometry(1, 1, 6, 14), caixa: new T.BoxGeometry(1, 1, 1),
   boca: new T.SphereGeometry(1, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), disco: new T.CircleGeometry(1, 24), rosca: new T.TorusGeometry(1, 0.32, 8, 16, 4.2),
+  aro: new T.CylinderGeometry(1, 0.9, 1, 20, 1, true), cone: new T.ConeGeometry(1, 1, 8), lata: new T.CylinderGeometry(1, 1, 1, 20),
 }
 const peca = (pai: T.Object3D, g: T.BufferGeometry, m: T.Material, p: [number, number, number], s: [number, number, number] | number, r?: [number, number, number]) => {
   const o = new T.Mesh(g, m); o.position.set(...p); typeof s === 'number' ? o.scale.setScalar(s) : o.scale.set(...s); if (r) o.rotation.set(...r)
@@ -54,6 +57,7 @@ export class Zumbi {
   t = Math.random() * 10
   tEstado = 0
   vida: number
+  vidaMax: number
   dist = 8
   ang = 0
   empurrao = 0
@@ -71,9 +75,9 @@ export class Zumbi {
   private pernas: T.Group[]; private bracos: T.Group[]; private olhos: T.Group[]
   private barriga: T.Mesh
 
-  constructor(public tipo: Tipo) {
+  constructor(public tipo: Tipo, public voa = tipo === 'voador') {
     const f = FICHA[tipo], pele = sorteio(M.peles), camisa = sorteio(M.camisas), cueca = sorteio(M.cuecas), L = f.larg
-    this.vida = f.vida
+    this.vida = this.vidaMax = f.vida
     const s = peca(this.raiz, G.disco, M.sombra, [0, 0.01, 0], [0.42 * L, 0.34 * L, 1], [-Math.PI / 2, 0, 0]); s.renderOrder = -1; this.sombra = s
     const c = (this.corpo = no(this.raiz, 0, 0, 0)); c.scale.setScalar(f.alt)
     // Pernas finas, cueca e meias caídas
@@ -112,7 +116,16 @@ export class Zumbi {
     for (const x of [-0.08, 0.085]) peca(mx, G.caixa, M.dente, [x, 0.03, 0.175], [0.035, 0.05, 0.02])
     for (const x of [-0.035, 0.055]) peca(h, G.caixa, M.dente, [x, 0.04, 0.215], [0.042, 0.05, 0.018])
     if (tipo === 'gordo') this.barriga.scale.multiplyScalar(1.12)
-    if (tipo === 'voador') { // boné de hélice; o empuxo de verdade sai por baixo
+    if (tipo === 'chefe') { // coroa torta e capa
+      this.barriga.scale.multiplyScalar(1.15)
+      if (!voa) {
+        const co = no(h, 0.02, 0.46, 0); co.rotation.z = -0.14
+        peca(co, G.aro, M.ouro, [0, 0.03, 0], [0.19, 0.09, 0.18])
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; peca(co, G.cone, M.ouro, [Math.cos(a) * 0.18, 0.12, Math.sin(a) * 0.17], [0.05, 0.11, 0.05]); peca(co, G.bola, M.camisas[i % 2], [Math.cos(a) * 0.18, 0.18, Math.sin(a) * 0.17], 0.024) }
+      }
+      peca(c, G.bola, M.camisas[0], [0, 0.85, -0.2 * L], [0.3 * L, 0.42, 0.06], [0.12, 0, 0]); peca(c, G.bola, M.dente, [0, 1.2, -0.03], [0.2 * L, 0.05, 0.16 * L])
+    }
+    if (voa) { // boné de hélice; o empuxo de verdade sai por baixo
       this.altura = this.teto
       peca(h, G.bola, M.camisas[0], [0, 0.4, 0], [0.2, 0.16, 0.19]); peca(h, G.bola, M.camisas[2], [0, 0.4, 0], [0.07, 0.165, 0.195])
       peca(h, G.bola, M.camisas[1], [0, 0.35, 0.17], [0.13, 0.025, 0.11]); peca(h, G.cap, M.dente, [0, 0.59, 0], [0.012, 0.03, 0.012])
@@ -126,7 +139,7 @@ export class Zumbi {
   /** Pontos do mundo usados na mira: centro e raio da cabeça e do corpo. */
   alvos() {
     const a = FICHA[this.tipo], cab = this.cabeca.localToWorld(new T.Vector3(0, 0.22, 0)), cor = this.corpo.localToWorld(new T.Vector3(0, 0.9, 0))
-    return { cab, rCab: 0.3 * a.alt, cor, rx: 0.3 * a.larg, ry: 0.52 * a.alt }
+    return { cab, rCab: 0.3 * a.alt, cor, rx: 0.3 * a.larg * (this.tipo === 'chefe' ? 1.25 : 1), ry: 0.52 * a.alt }
   }
   traseiro(v: T.Vector3) { return this.corpo.localToWorld(v.set(0, 0.68, -0.25)) }
   boca(v: T.Vector3) { return this.cabeca.localToWorld(v.set(0, 0.05, 0.28)) }
@@ -143,7 +156,7 @@ export class Zumbi {
     if (this.helice) {
       this.helice.rotation.y += dt * 26
       this.corpo.position.y = this.altura + Math.sin(this.t * 3.1) * 0.06
-      this.corpo.rotation.x += comendo ? -0.12 : 0.42 // inclinado para a frente, pernas para trás
+      this.corpo.rotation.x += comendo ? -0.12 : this.tipo === 'chefe' ? 0.08 : 0.42 // inclinado para a frente, pernas para trás
       this.pernas.forEach((p, i) => { p.rotation.x = 0.55 + Math.sin(t * 1.6 + i * 3) * 0.3 })
       this.sombra.scale.setScalar(Math.max(0.16, 0.36 - this.altura * 0.13))
     }
@@ -155,6 +168,15 @@ export class Zumbi {
     this.olhos.forEach((o, i) => { o.rotation.y = Math.sin(t * 0.4 + i * 1.7) * 0.4; o.scale.setScalar(1 + this.dor * 0.4 + (this.bocaAberta > 0 ? 0.15 : 0)) })
     this.barriga.scale.z = 0.215 * FICHA[this.tipo].larg * (1 + (this.bocaAberta > 0 ? 0.12 * Math.sin(this.tEstado * 40) : 0) + (this.estado === 'satisfeito' ? 0.25 : 0))
   }
+}
+
+/** Lata de bônus que gira no ar. */
+export function criarLata(c: string) {
+  const g = new T.Group()
+  peca(g, G.lata, cor(c), [0, 0, 0], [0.105, 0.22, 0.105]); peca(g, G.lata, M.dente, [0, 0, 0], [0.108, 0.09, 0.108])
+  for (const y of [-0.115, 0.115]) peca(g, G.lata, cor('#cfd3de'), [0, y, 0], [0.108, 0.018, 0.108])
+  peca(g, G.bola, cor(c), [0, 0, 0.1], [0.032, 0.032, 0.016])
+  return g
 }
 
 /** Arma de brinquedo que cospe gosma. */

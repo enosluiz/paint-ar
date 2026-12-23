@@ -1,5 +1,5 @@
 // Guarda o app no aparelho. Nenhuma imagem da câmera passa por aqui.
-const CACHE = 'arroto-zumbi-v2'
+const CACHE = 'arroto-zumbi-v3'
 const BASE = ['./', './manifest.webmanifest']
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()))

@@ -8,9 +8,9 @@ p{margin:0}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-actio
 #camera,#mundo{position:fixed;inset:0;width:100%;height:100%}
 #camera{object-fit:cover;visibility:hidden}
 #mundo{touch-action:none}
-body:is([data-tela=jogo],[data-tela=pausa]) #camera{visibility:visible}
-body:is([data-tela=jogo],[data-tela=pausa]){background:#1a0b24}
-.sem-camera:is([data-tela=jogo],[data-tela=pausa]){background:linear-gradient(#3b1a5c,#7c3f86 52%,#3f6b3a 52%,#24421f)!important}
+body:is([data-tela=jogo],[data-tela=pausa],[data-tela=fase]) #camera{visibility:visible}
+body:is([data-tela=jogo],[data-tela=pausa],[data-tela=fase]){background:#1a0b24}
+.sem-camera:is([data-tela=jogo],[data-tela=pausa],[data-tela=fase]){background:linear-gradient(#3b1a5c,#7c3f86 52%,#3f6b3a 52%,#24421f)!important}
 .principal{width:100%;min-height:60px;border-radius:20px;background:var(--roxo);color:var(--gosma);font:400 25px/1 "Bagel Fat One",sans-serif;padding:14px}
 .principal:active{transform:translateY(2px)}.principal:disabled{opacity:.8}
 
@@ -23,7 +23,7 @@ body:is([data-tela=jogo],[data-tela=pausa]){background:#1a0b24}
 
 [data-tela=jogo] #hud,[data-tela=pausa] #hud{display:block}
 #hud{pointer-events:none;color:#fff}#hud button{pointer-events:auto}
-.topo{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.topo{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:grid;grid-template-columns:112px 1fr 112px;align-items:start;gap:8px}
 #cerebros{display:flex;flex-wrap:wrap;gap:3px;max-width:112px}
 #cerebros svg{width:34px;fill:var(--rosa);stroke:var(--roxo);stroke-width:2.500;stroke-linejoin:round;overflow:visible;transition:transform .3s}
 #cerebros .s{fill:none;stroke:#c9437a;stroke-width:1.800;stroke-linecap:round}
@@ -41,8 +41,17 @@ body:is([data-tela=jogo],[data-tela=pausa]){background:#1a0b24}
 #texto{position:absolute;left:10px;right:10px;top:24%;text-align:center;font:400 36px/1 "Bagel Fat One",sans-serif;-webkit-text-stroke:8px var(--roxo);paint-order:stroke fill;opacity:0}
 #texto[data-tipo=bom]{color:var(--gosma)}#texto[data-tipo=ruim]{color:var(--rosa);font-size:46px}#texto[data-tipo=onda]{color:var(--sol);font-size:60px}
 #texto.pula{animation:pula 1.300s}@keyframes pula{0%{opacity:0;transform:scale(.4) rotate(-6deg)}14%{opacity:1;transform:scale(1.150) rotate(2deg)}24%,75%{opacity:1;transform:none}to{opacity:0;transform:translateY(-16px)}}
+#fim .texto{padding:0}
 #dica{position:absolute;left:24px;right:24px;bottom:calc(170px + env(safe-area-inset-bottom));text-align:center;font-weight:700;background:var(--roxo);border-radius:16px;padding:10px 14px;opacity:0;max-width:420px;margin:auto}
 #dica.mostra{animation:dica 5s}@keyframes dica{0%{opacity:0}8%,88%{opacity:1}to{opacity:0}}
+[hidden]{display:none!important}
+#trilha{--g:0%;position:absolute;top:calc(92px + env(safe-area-inset-top));left:16px;right:16px;height:16px;border-radius:9px;background:var(--roxo);border:3px solid var(--roxo)}
+#trilha i{display:block;height:100%;width:var(--g);border-radius:7px;background:var(--gosma);transition:width .3s}
+#trilha svg{position:absolute;right:-6px;top:-13px;width:36px;fill:var(--sol);stroke:var(--roxo);stroke-width:3;stroke-linejoin:round}
+#trilha.chefe i{background:#ff3d5a}#trilha span{position:absolute;top:14px;left:0;right:0;text-align:center;font-weight:750;-webkit-text-stroke:5px var(--roxo);paint-order:stroke fill}
+#bonus{--b:100%;position:absolute;top:calc(142px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--sol);color:var(--roxo);border-radius:14px;padding:5px 14px 8px;font:400 21px/1.1 "Bagel Fat One",sans-serif;min-width:120px;text-align:center}
+#bonus i{display:block;height:6px;border-radius:6px;background:var(--roxo);width:var(--b);margin-top:4px}
+#texto[data-tipo=bonus]{color:var(--sol);font-size:30px}
 #socorro,.acoes{z-index:1}
 #socorro{position:absolute;left:14px;right:14px;bottom:calc(158px + env(safe-area-inset-bottom));max-width:420px;margin:auto;background:#fff;color:var(--roxo);border-radius:22px;padding:14px 16px;text-align:center;display:grid;gap:7px;visibility:hidden}
 .agarrado #socorro{visibility:visible;animation:entra .18s}@keyframes entra{0%{transform:scale(.7)}}
@@ -65,7 +74,11 @@ body:is([data-tela=jogo],[data-tela=pausa]){background:#1a0b24}
 
 [data-tela=pausa] #pausa{display:grid;align-content:center;justify-items:center;gap:16px;padding:28px;text-align:center;background:var(--gosma)}
 [data-tela=fim] #fim{display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none;padding-top:calc(20px + env(safe-area-inset-top))}
-#fim h2{margin-bottom:auto}#fim div{pointer-events:auto;max-width:560px;background:#fff;border-radius:30px 30px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#fim h2{margin-bottom:auto}
+[data-tela=fase] #fase{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding-top:calc(40px + env(safe-area-inset-top))}
+#fase h2{color:var(--sol);-webkit-text-stroke:9px var(--roxo);paint-order:stroke fill;font-size:54px;padding:0 14px}.escolha{font-weight:750}
+#opcoes{display:grid;gap:9px}#opcoes button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;background:var(--gosma);border-radius:18px;padding:12px 16px;min-height:62px}#opcoes button:active{transform:translateY(2px)}#opcoes b{font:400 21px/1.15 "Bagel Fat One",sans-serif}#opcoes i{font-style:normal;font-weight:750;font-size:15px;align-self:center}#opcoes span{grid-column:1/-1}
+#fim div,#fase .cartao{width:100%;pointer-events:auto;max-width:560px;background:#fff;border-radius:30px 30px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .folha>*{width:100%;max-width:420px}.folha h2{font-size:48px}.folha .grande{font-size:84px;color:#d92c6a}
 .linha{display:grid;grid-template-columns:1fr 1fr;gap:12px}.linha button{min-height:54px;border-radius:16px;border:3px solid var(--roxo);background:#0000;font-weight:750;text-decoration:line-through}
 .linha button[aria-pressed=true]{background:#fff;text-decoration:none}

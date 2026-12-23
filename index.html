@@ -23,6 +23,7 @@
     <p>Eles querem o seu cérebro e não têm modos. Mire na cabeça, recarregue e fuja.</p>
     <p class="cuidado">Abra espaço e fique no mesmo lugar: para fugir, <b>marche sem sair de onde está</b>. Longe de ruas, escadas e piscina. Criança, só com um adulto por perto.</p>
     <button id="jogar" class="principal">Jogar</button>
+    <button id="zero" class="texto" hidden>Começar do zero</button>
     <p class="nota">A imagem da câmera não sai do celular. <span id="recorde"></span></p>
   </section>
 </main>
@@ -30,9 +31,11 @@
 <div id="hud">
   <div class="topo">
     <div id="cerebros" role="img"></div>
-    <div class="placar"><b id="pontos">0</b><span id="onda"></span></div>
+    <div class="placar"><b id="pontos">0</b></div>
     <button id="pausar" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
+  <div id="trilha" aria-hidden="true"><i></i><svg viewBox="0 0 40 34"><path d="M5 28L3 9l9 7 8-13 8 13 9-7-2 19z"/></svg><span id="trilhaNome"></span></div>
+  <div id="bonus" hidden><span id="bonusNome"></span><i></i></div>
   <div id="setas" aria-hidden="true"></div>
   <div id="mira" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="trilho" cx="50" cy="50" r="42" pathLength="1"/><circle class="anel" cx="50" cy="50" r="42" pathLength="1"/><path d="M50 22v14M50 64v14M22 50h14M64 50h14"/><circle class="ponto" cx="50" cy="50" r="3"/></svg><span>Recarregando</span></div>
   <p id="texto" role="status"></p>
@@ -49,7 +52,8 @@
 <div id="pausa" class="folha"><h2>Pausado</h2>
   <div class="linha"><button id="efeitos">Sons</button><button id="musica">Música</button></div>
   <button id="voltar" class="principal">Continuar</button><button id="sair" class="texto">Sair do jogo</button></div>
-<div id="fim" class="folha"><h2>Comeram seu cérebro!</h2><div><p class="grande" id="fimPontos">0</p><p id="fimResumo"></p><button id="denovo" class="principal">Jogar de novo</button></div></div>
+<div id="fase" class="folha"><h2 id="faseTitulo"></h2><div class="cartao"><p id="faseResumo"></p><p class="escolha">Escolha uma melhoria</p><div id="opcoes"></div></div></div>
+<div id="fim" class="folha"><h2>Comeram seu cérebro!</h2><div><p class="grande" id="fimPontos">0</p><p id="fimResumo"></p><button id="denovo" class="principal">Jogar de novo</button><button id="dezero" class="texto" hidden>Começar do zero</button></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
